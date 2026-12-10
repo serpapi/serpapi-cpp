@@ -537,21 +537,25 @@ private:
 class RequestHeaders : public ProxyTest {};
 
 TEST_F(RequestHeaders, every_method_sends_the_user_agent) {
-  ConnectRecorder proxy(8);
-  useProxy("http://127.0.0.1:" + std::to_string(proxy.port()));
-
   const serpapi::Client client({{"api_key", "unused"}});
-  expectTransportError([&] { client.search({{"q", "coffee"}}); });
-  expectTransportError([&] { client.html({{"q", "coffee"}}); });
-  expectTransportError([&] { client.markdown({{"q", "coffee"}}); });
-  expectTransportError([&] { client.md({{"q", "coffee"}}); });
-  expectTransportError([&] { client.search_archive("abc"); });
-  expectTransportError([&] { client.search_archive_md("abc"); });
-  expectTransportError([&] { client.account(); });
-  expectTransportError([&] { client.location({{"q", "Austin"}}); });
+  // One entry per public request method; each sends exactly one request.
+  const std::vector<std::function<void()>> calls = {
+      [&] { client.search({{"q", "coffee"}}); },
+      [&] { client.html({{"q", "coffee"}}); },
+      [&] { client.markdown({{"q", "coffee"}}); },
+      [&] { client.md({{"q", "coffee"}}); },
+      [&] { client.search_archive("abc"); },
+      [&] { client.search_archive_md("abc"); },
+      [&] { client.account(); },
+      [&] { client.location({{"q", "Austin"}}); },
+  };
+
+  ConnectRecorder proxy(calls.size());
+  useProxy("http://127.0.0.1:" + std::to_string(proxy.port()));
+  for (const auto &call : calls) expectTransportError(call);
 
   const std::vector<std::string> requests = proxy.requests();
-  ASSERT_EQ(requests.size(), 8u);
+  ASSERT_EQ(requests.size(), calls.size());
   for (const auto &head : requests) {
     EXPECT_EQ(head.rfind("CONNECT serpapi.com:443 ", 0), 0u) << head;
     EXPECT_NE(head.find("\r\nUser-Agent: " + serpapi::user_agent() + "\r\n"), std::string::npos)

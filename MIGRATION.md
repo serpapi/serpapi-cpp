@@ -74,10 +74,12 @@ client.search({{"engine", "bing"}, {"q", "coffee"}});  // 1.0: searches Bing
 `output` is set by the library. A value you pass for it is ignored; 0.5 sent
 it as a duplicate instead.
 
-The library no longer adds a `source` parameter (0.5 sent
-`source=serpapi-cpp:0.5.0`). It identifies itself in the `User-Agent` header
-instead, e.g. `serpapi-cpp/1.0.0 gcc/13.3.0 (linux; x86_64)`. A `source` you
-pass is sent once, as given, with the per-call value winning like any other key.
+The library no longer adds a `source` parameter. 0.5 always appended
+`source=serpapi-cpp:0.5.0`, so a `source` you passed was sent twice. 1.0
+identifies the library in the `User-Agent` header instead, e.g.
+`serpapi-cpp/1.0.0 gcc/13.3.0 (linux; x86_64)` (see `serpapi::user_agent()`).
+A `source` you pass is sent once, as given, with the per-call value winning
+like any other key.
 
 ## 3. `<serpapi.hpp>` no longer includes `<curl/curl.h>`
 
