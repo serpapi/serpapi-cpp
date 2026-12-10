@@ -37,6 +37,16 @@ namespace serpapi {
 using Parameters = std::map<std::string, std::string>;
 
 /**
+ * @brief The User-Agent header sent with every request.
+ *
+ * Identifies the library version, the compiler that built it and the platform
+ * it was built for, so SerpApi can report library usage, e.g.
+ * "serpapi-cpp/1.0.0 clang/17.0.0 (darwin; arm64)" or
+ * "serpapi-cpp/1.0.0 gcc/13.3.0 (linux; x86_64)".
+ */
+SERPAPI_API const std::string &user_agent();
+
+/**
  * @brief Raised when a request fails or SerpApi reports an error.
  *
  * Thrown whenever the response carries a SerpApi error, regardless of the HTTP

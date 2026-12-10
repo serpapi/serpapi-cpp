@@ -2,13 +2,21 @@
 #include "../src/query.hpp"
 #include "../src/response.hpp"
 #include "../src/serpapi.hpp"
+#include "../src/user_agent.hpp"
 #include <gtest/gtest.h>
+#include <arpa/inet.h>
 #include <atomic>
 #include <climits>
 #include <cstdlib>
 #include <functional>
+#include <netinet/in.h>
+#include <poll.h>
+#include <regex>
+#include <sys/socket.h>
+#include <sys/time.h>
 #include <thread>
 #include <type_traits>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -84,35 +92,102 @@ TEST(percent_encode, empty_string) {
 
 // ── buildQuery ────────────────────────────────────────────────────────────────
 
-TEST(build_query, appends_output_and_source) {
-  EXPECT_EQ(serpapi::buildQuery({}, {}, "json", "serpapi-cpp:1.0"),
-            "output=json&source=serpapi-cpp%3A1.0");
+TEST(build_query, appends_output_and_no_source) {
+  // The library reports itself in the User-Agent header, not in a source parameter.
+  EXPECT_EQ(serpapi::buildQuery({}, {}, "json"), "output=json");
 }
 
 TEST(build_query, merges_defaults_and_call_params) {
-  std::string q = serpapi::buildQuery({{"api_key", "k"}}, {{"q", "coffee"}}, "json", "s");
-  EXPECT_EQ(q, "api_key=k&output=json&q=coffee&source=s");
+  std::string q = serpapi::buildQuery({{"api_key", "k"}}, {{"q", "coffee"}}, "json");
+  EXPECT_EQ(q, "api_key=k&output=json&q=coffee");
 }
 
 TEST(build_query, call_params_override_defaults) {
-  std::string q = serpapi::buildQuery({{"engine", "google"}}, {{"engine", "bing"}}, "json", "s");
-  EXPECT_EQ(q, "engine=bing&output=json&source=s");
+  std::string q = serpapi::buildQuery({{"engine", "google"}}, {{"engine", "bing"}}, "json");
+  EXPECT_EQ(q, "engine=bing&output=json");
   EXPECT_EQ(q.find("google"), std::string::npos);
 }
 
-TEST(build_query, caller_cannot_override_output_or_source) {
-  std::string q = serpapi::buildQuery({{"output", "xml"}}, {{"source", "evil"}}, "html", "s");
-  EXPECT_EQ(q, "output=html&source=s");
+TEST(build_query, caller_cannot_override_output) {
+  std::string q = serpapi::buildQuery({{"output", "xml"}}, {{"output", "csv"}}, "html");
+  EXPECT_EQ(q, "output=html");
+}
+
+TEST(build_query, caller_source_is_sent_once_as_given) {
+  struct Case {
+    const char *name;
+    serpapi::Parameters defaults;
+    serpapi::Parameters parameter;
+    std::string expected;
+  };
+  const Case cases[] = {
+      {"neither", {}, {{"q", "coffee"}}, "output=json&q=coffee"},
+      {"constructor", {{"source", "my-app:2.1"}}, {{"q", "coffee"}},
+       "output=json&q=coffee&source=my-app%3A2.1"},
+      {"call", {}, {{"q", "coffee"}, {"source", "my-app:2.1"}},
+       "output=json&q=coffee&source=my-app%3A2.1"},
+      {"both, call wins", {{"source", "default"}}, {{"q", "coffee"}, {"source", "per-call"}},
+       "output=json&q=coffee&source=per-call"},
+  };
+  for (const auto &c : cases) {
+    EXPECT_EQ(serpapi::buildQuery(c.defaults, c.parameter, "json"), c.expected) << c.name;
+  }
 }
 
 TEST(build_query, markdown_ignores_output_in_defaults_and_call) {
-  std::string q = serpapi::buildQuery({{"output", "json"}}, {{"output", "html"}}, "md", "s");
-  EXPECT_EQ(q, "output=md&source=s");
+  std::string q = serpapi::buildQuery({{"output", "json"}}, {{"output", "html"}}, "md");
+  EXPECT_EQ(q, "output=md");
 }
 
 TEST(build_query, encodes_keys_and_values) {
-  std::string q = serpapi::buildQuery({}, {{"q", "Austin & Texas"}}, "json", "s");
+  std::string q = serpapi::buildQuery({}, {{"q", "Austin & Texas"}}, "json");
   EXPECT_NE(q.find("q=Austin%20%26%20Texas"), std::string::npos);
+}
+
+// ── User-Agent ────────────────────────────────────────────────────────────────
+
+TEST(user_agent, format) {
+  struct Case {
+    const char *compiler, *compiler_version, *os, *arch, *expected;
+  };
+  const Case cases[] = {
+      {"clang", "17.0.0", "darwin", "arm64", "serpapi-cpp/1.0.0 clang/17.0.0 (darwin; arm64)"},
+      {"gcc", "13.3.0", "linux", "x86_64", "serpapi-cpp/1.0.0 gcc/13.3.0 (linux; x86_64)"},
+      {"gcc", "12.2.0", "linux", "aarch64", "serpapi-cpp/1.0.0 gcc/12.2.0 (linux; aarch64)"},
+      {"msvc", "19.38.33130", "windows", "x86_64",
+       "serpapi-cpp/1.0.0 msvc/19.38.33130 (windows; x86_64)"},
+      {"unknown", "unknown", "unknown", "unknown",
+       "serpapi-cpp/1.0.0 unknown/unknown (unknown; unknown)"},
+  };
+  for (const auto &c : cases) {
+    EXPECT_EQ(serpapi::formatUserAgent("1.0.0", c.compiler, c.compiler_version, c.os, c.arch),
+              c.expected);
+  }
+}
+
+TEST(user_agent, msvc_version_matches_cl_output) {
+  EXPECT_EQ(serpapi::msvcVersion(193833130), "19.38.33130");  // Visual Studio 2022 17.8
+  EXPECT_EQ(serpapi::msvcVersion(194435207), "19.44.35207");  // Visual Studio 2022 17.14
+  EXPECT_EQ(serpapi::msvcVersion(190024215), "19.00.24215");  // Visual Studio 2015
+}
+
+static bool endsWith(const std::string &value, const std::string &suffix) {
+  return value.size() >= suffix.size() &&
+         value.compare(value.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
+
+TEST(user_agent, this_build) {
+  const std::string &ua = serpapi::user_agent();
+  EXPECT_EQ(ua, serpapi::buildUserAgent());
+  EXPECT_EQ(ua.rfind(std::string("serpapi-cpp/") + SERPAPI_VERSION + " ", 0), 0u) << ua;
+  EXPECT_TRUE(std::regex_match(
+      ua, std::regex(R"(serpapi-cpp/\S+ (clang|gcc|msvc)/\d+\.\d+\.\d+ \([a-z]+; [a-z0-9_]+\))")))
+      << ua;
+#if defined(__APPLE__) && defined(__aarch64__)
+  EXPECT_TRUE(endsWith(ua, " (darwin; arm64)")) << ua;
+#elif defined(__linux__) && defined(__x86_64__)
+  EXPECT_TRUE(endsWith(ua, " (linux; x86_64)")) << ua;
+#endif
 }
 
 // ── Error detection in responses ──────────────────────────────────────────────
@@ -336,16 +411,16 @@ TEST(client_unit, error_is_a_runtime_error) {
 
 // ── Transport failure (offline) ───────────────────────────────────────────────
 
-// Routes libcurl through a proxy on a closed local port so every request fails
-// before reaching the network, deterministically and without credentials.
-class TransportFailure : public ::testing::Test {
+// Routes libcurl's HTTPS requests through a local proxy for one test, so they
+// never reach the network, and restores the environment afterwards.
+class ProxyTest : public ::testing::Test {
 protected:
-  void SetUp() override {
+  void useProxy(const std::string &url) {
     for (const char *name : kProxyVars) {
       const char *value = std::getenv(name);
       saved_.emplace_back(name, value ? std::string(value) : std::string());
       had_.push_back(value != nullptr);
-      setenv(name, "http://127.0.0.1:1", 1);
+      setenv(name, url.c_str(), 1);
     }
     unsetenv("no_proxy");
     unsetenv("NO_PROXY");
@@ -375,6 +450,13 @@ private:
   std::vector<bool> had_;
 };
 
+// A proxy on a closed local port: every request fails deterministically,
+// before reaching the network and without credentials.
+class TransportFailure : public ProxyTest {
+protected:
+  void SetUp() override { useProxy("http://127.0.0.1:1"); }
+};
+
 TEST_F(TransportFailure, every_method_throws_with_http_code_zero) {
   const serpapi::Client client({{"api_key", "unused"}});
   expectTransportError([&] { client.search({{"q", "coffee"}}); });
@@ -385,6 +467,96 @@ TEST_F(TransportFailure, every_method_throws_with_http_code_zero) {
   expectTransportError([&] { client.search_archive_md("abc"); });
   expectTransportError([&] { client.account(); });
   expectTransportError([&] { client.location({{"q", "Austin"}}); });
+}
+
+// Fake HTTPS proxy on a free local port. It records the head of each CONNECT
+// request libcurl sends, which carries the User-Agent, then refuses the tunnel
+// so the call fails without reaching the network.
+class ConnectRecorder {
+public:
+  explicit ConnectRecorder(size_t expected) {
+    fd_ = socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t len = sizeof addr;
+    if (fd_ < 0 || bind(fd_, reinterpret_cast<sockaddr *>(&addr), len) != 0 || listen(fd_, 8) != 0 ||
+        getsockname(fd_, reinterpret_cast<sockaddr *>(&addr), &len) != 0) {
+      if (fd_ >= 0) close(fd_);
+      throw std::runtime_error("cannot listen on a local port");
+    }
+    port_ = ntohs(addr.sin_port);
+    thread_ = std::thread([this, expected] { serve(expected); });
+  }
+
+  ~ConnectRecorder() {
+    if (thread_.joinable()) thread_.join();
+    close(fd_);
+  }
+
+  ConnectRecorder(const ConnectRecorder &) = delete;
+  ConnectRecorder &operator=(const ConnectRecorder &) = delete;
+
+  int port() const { return port_; }
+
+  /// Waits for the expected requests (or a 10 s idle timeout) and returns their heads.
+  std::vector<std::string> requests() {
+    if (thread_.joinable()) thread_.join();
+    return requests_;
+  }
+
+private:
+  void serve(size_t expected) {
+    static const char kRefuse[] = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n";
+    while (requests_.size() < expected) {
+      pollfd ready{fd_, POLLIN, 0};
+      if (poll(&ready, 1, 10000) <= 0) return;  // give up rather than hang the suite
+      int conn = accept(fd_, nullptr, nullptr);
+      if (conn < 0) return;
+      timeval timeout{10, 0};
+      setsockopt(conn, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
+      std::string head;
+      char buffer[4096];
+      while (head.find("\r\n\r\n") == std::string::npos) {
+        ssize_t n = recv(conn, buffer, sizeof buffer, 0);
+        if (n <= 0) break;
+        head.append(buffer, static_cast<size_t>(n));
+      }
+      send(conn, kRefuse, sizeof kRefuse - 1, 0);
+      close(conn);
+      requests_.push_back(head);
+    }
+  }
+
+  int fd_ = -1;
+  int port_ = 0;
+  std::vector<std::string> requests_;
+  std::thread thread_;
+};
+
+class RequestHeaders : public ProxyTest {};
+
+TEST_F(RequestHeaders, every_method_sends_the_user_agent) {
+  ConnectRecorder proxy(8);
+  useProxy("http://127.0.0.1:" + std::to_string(proxy.port()));
+
+  const serpapi::Client client({{"api_key", "unused"}});
+  expectTransportError([&] { client.search({{"q", "coffee"}}); });
+  expectTransportError([&] { client.html({{"q", "coffee"}}); });
+  expectTransportError([&] { client.markdown({{"q", "coffee"}}); });
+  expectTransportError([&] { client.md({{"q", "coffee"}}); });
+  expectTransportError([&] { client.search_archive("abc"); });
+  expectTransportError([&] { client.search_archive_md("abc"); });
+  expectTransportError([&] { client.account(); });
+  expectTransportError([&] { client.location({{"q", "Austin"}}); });
+
+  const std::vector<std::string> requests = proxy.requests();
+  ASSERT_EQ(requests.size(), 8u);
+  for (const auto &head : requests) {
+    EXPECT_EQ(head.rfind("CONNECT serpapi.com:443 ", 0), 0u) << head;
+    EXPECT_NE(head.find("\r\nUser-Agent: " + serpapi::user_agent() + "\r\n"), std::string::npos)
+        << head;
+  }
 }
 
 // ── Thread safety ─────────────────────────────────────────────────────────────

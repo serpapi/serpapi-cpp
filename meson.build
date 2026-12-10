@@ -3,7 +3,7 @@ project('serpapi', 'cpp',
   default_options : ['warning_level=3', 'cpp_std=c++17'])
 
 compiler = meson.get_compiler('cpp')
-# Single source of truth for the version reported in every request (source=serpapi-cpp:<version>).
+# Single source of truth for the version reported in every request's User-Agent (serpapi-cpp/<version> ...).
 add_project_arguments('-DSERPAPI_VERSION="@0@"'.format(meson.project_version()), language : 'cpp')
 
 incdirs = include_directories('src', '.')
@@ -41,7 +41,8 @@ libserpapi = library('serpapi',
                           'src/serpapi.cpp', 
                           'src/callback.cpp',
                           'src/query.cpp',
-                          'src/response.cpp'
+                          'src/response.cpp',
+                          'src/user_agent.cpp'
                         ],
                         dependencies : [
                           dependency('libcurl'),
@@ -52,7 +53,7 @@ libserpapi = library('serpapi',
                         # so the loader rejects mismatched binaries instead of failing on a symbol.
                         version : meson.project_version(),
                         soversion : '1',
-                        # Export only what serpapi.hpp marks SERPAPI_API (Client, Error).
+                        # Export only what serpapi.hpp marks SERPAPI_API (Client, Error, user_agent).
                         gnu_symbol_visibility : 'hidden',
                         install : true)
 
@@ -79,7 +80,8 @@ subdir('example')
 if get_option('tests')
   # Internal helpers are not exported by the library, so the unit tests compile them directly.
   test_src = files('test/test_main.cpp', 'test/test_serpapi.cpp', 'test/test_unit.cpp',
-                   'src/callback.cpp', 'src/query.cpp', 'src/response.cpp')
+                   'src/callback.cpp', 'src/query.cpp', 'src/response.cpp',
+                   'src/user_agent.cpp')
   test_deps = [
     libserpapi_dep,
     dependency('gtest', include_type : 'system'),

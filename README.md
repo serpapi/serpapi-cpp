@@ -149,6 +149,11 @@ or `md`). Learn more about [SerpApi Markdown output](https://serpapi.com/markdow
    before sharing the client between threads.
  - `Client` is copyable and movable. Copies are independent, so each copy can
    have its own defaults and timeout.
+ - Every request sends a `User-Agent` header naming the library version, the
+   compiler that built it and the platform it was built for, so SerpApi can
+   report library usage, e.g. `serpapi-cpp/1.0.0 gcc/13.3.0 (linux; x86_64)`.
+   `serpapi::user_agent()` returns it. The library adds no `source` parameter;
+   one you pass is sent as given.
 
 #### Error handling
 
@@ -358,6 +363,7 @@ C++ versions and platforms validated by GitHub Actions:
 To build with another standard locally: `CPP_STD=c++20 rake coverage`.
 
 ## Changelog
+ * [Unreleased] **Behavior change:** identify the library, the compiler that built it and the platform in the `User-Agent` header (e.g. `serpapi-cpp/1.0.0 clang/17.0.0 (darwin; arm64)`) instead of the `source` query parameter ([SerpApi#11027](https://github.com/serpapi/SerpApi/issues/11027)); a `source` you pass is now sent as given instead of being replaced; add `serpapi::user_agent()`.
  * [2026-10-13] 1.0.0 First stable release: the public API and ABI are stable for all 1.x releases. Throw `serpapi::Error` whenever the response contains an error, independent of the HTTP status; call parameters override client defaults; public header no longer depends on libcurl; bundle a CVE-patched RapidJSON (CVE-2024-38517, CVE-2024-39684); snake_case API (`set_timeout()`, `http_code()`); versioned shared library (`soversion` 1) that exports only `Client` and `Error`; connects over IPv6 when available (was IPv4 only); compile-time check that applications use the same RapidJSON as the library; add `md()` alias; add `search_archive_md()`; C++17 and C++20 tested in CI. **Breaking:** see [Migrating from 0.5 to 1.0](MIGRATION.md).
  * [2026-08-16] 0.5.0 Add markdown() support via the output=md format.
  * [2026-06-26] 0.4.1 Exclude test dependencies from release build.

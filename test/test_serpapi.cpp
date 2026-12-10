@@ -28,6 +28,19 @@ TEST_F(LiveApi, search) {
   ASSERT_EQ(d["search_metadata"]["status"], "Success");
 }
 
+// The library reports itself in the User-Agent header and adds no source
+// parameter; a source the caller sets, as a default or per call, is sent once
+// as given, and the per-call value wins.
+TEST_F(LiveApi, search_with_caller_source) {
+  serpapi::Client client(
+      {{"api_key", api_key_}, {"engine", "google"}, {"source", "serpapi-cpp-test-default"}});
+  rapidjson::Document d =
+      client.search({{"q", "coffee"}, {"location", "Austin,TX"}, {"source", "serpapi-cpp-test"}});
+
+  ASSERT_TRUE(d.HasMember("search_metadata"));
+  ASSERT_EQ(d["search_metadata"]["status"], "Success");
+}
+
 // No api_key needed, so this test always runs.
 TEST(client, location) {
   serpapi::Client client;

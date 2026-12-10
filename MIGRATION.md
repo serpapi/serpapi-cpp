@@ -71,8 +71,13 @@ serpapi::Client client({{"api_key", key}, {"engine", "google"}});
 client.search({{"engine", "bing"}, {"q", "coffee"}});  // 1.0: searches Bing
 ```
 
-`output` and `source` are set by the library. Values you pass for them are
-ignored; 0.5 sent them as duplicates instead.
+`output` is set by the library. A value you pass for it is ignored; 0.5 sent
+it as a duplicate instead.
+
+The library no longer adds a `source` parameter (0.5 sent
+`source=serpapi-cpp:0.5.0`). It identifies itself in the `User-Agent` header
+instead, e.g. `serpapi-cpp/1.0.0 gcc/13.3.0 (linux; x86_64)`. A `source` you
+pass is sent once, as given, with the per-call value winning like any other key.
 
 ## 3. `<serpapi.hpp>` no longer includes `<curl/curl.h>`
 
@@ -86,7 +91,7 @@ If your code calls libcurl directly and relied on getting its header through
 |-----|-----|
 | `Client::setTimeout(int)` | Renamed to `Client::set_timeout(int)`; the public API uses snake_case throughout. |
 | `serpapi::GetResponse` | Removed. Use `serpapi::Error::http_code()` and `payload()`. |
-| `<serpapi/callback.hpp>` and `serpapi::callback()` | No longer installed or exported. It was the internal libcurl write callback; there is no replacement. The shared library now exports only `serpapi::Client` and `serpapi::Error`. |
+| `<serpapi/callback.hpp>` and `serpapi::callback()` | No longer installed or exported. It was the internal libcurl write callback; there is no replacement. The shared library now exports only `serpapi::Client`, `serpapi::Error` and `serpapi::user_agent()`. |
 | Include guard macro `SERPAPI` | Renamed to `SERPAPI_HPP`. This only matters if your code tested `#ifdef SERPAPI`. |
 
 ## 5. RapidJSON is bundled
