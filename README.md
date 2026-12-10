@@ -48,8 +48,8 @@ program would compile and then crash at run time.
 Download and extract the latest release:
 
 ```bash
-curl -sL https://github.com/serpapi/serpapi-cpp/archive/refs/tags/v1.0.0.tar.gz | tar xz
-cd serpapi-cpp-1.0.0
+curl -sL https://github.com/serpapi/serpapi-cpp/archive/refs/tags/v1.1.0.tar.gz | tar xz
+cd serpapi-cpp-1.1.0
 meson setup build
 meson compile -C build
 sudo meson install -C build
@@ -156,7 +156,7 @@ or `md`). Learn more about [SerpApi Markdown output](https://serpapi.com/markdow
    have its own defaults and timeout.
  - Every request sends a `User-Agent` header naming the library version, the
    compiler that built it and the platform it was built for, so SerpApi can
-   report library usage, e.g. `serpapi-cpp/1.0.0 gcc/13.3.0 (linux; x86_64)`.
+   report library usage, e.g. `serpapi-cpp/1.1.0 gcc/13.3.0 (linux; x86_64)`.
    `serpapi::user_agent()` returns it. The library adds no `source` parameter;
    one you pass is sent as given.
 
@@ -450,7 +450,8 @@ C++ versions and platforms validated by GitHub Actions:
 To build with another standard locally: `CPP_STD=c++20 rake coverage`.
 
 ## Changelog
- * [2026-12-10] 1.0.0 First stable release: the public API and ABI are stable for all 1.x releases. Throw `serpapi::Error` whenever the response contains an error, independent of the HTTP status; call parameters override client defaults; identify the library in the `User-Agent` header (`serpapi-cpp/<version> <compiler>/<version> (<os>; <arch>)`) instead of a `source` parameter, so a `source` you pass is sent once as given (0.5 sent it alongside its own) ([SerpApi#11027](https://github.com/serpapi/SerpApi/issues/11027)); add `serpapi::user_agent()`; public header no longer depends on libcurl; bundle a CVE-patched RapidJSON (CVE-2024-38517, CVE-2024-39684); snake_case API (`set_timeout()`, `http_code()`); versioned shared library (`soversion` 1) that exports only `Client`, `Error` and `user_agent()`; connects over IPv6 when available (was IPv4 only); compile-time check that applications use the same RapidJSON as the library; add `md()` alias; add `search_archive_md()`; add `extract()` for the [Extract API](https://serpapi.com/extract-api); C++17 and C++20 tested in CI. **Breaking:** see [Migrating from 0.5 to 1.0](MIGRATION.md).
+ * [2026-12-10] 1.1.0 Add `extract()` for the [Extract API](https://serpapi.com/extract-api): scrape a page, map a site's URLs or crawl it ([SerpApi#10052](https://github.com/serpapi/SerpApi/issues/10052)); identify the library in the `User-Agent` header (`serpapi-cpp/<version> <compiler>/<version> (<os>; <arch>)`) instead of a `source` parameter ([SerpApi#11027](https://github.com/serpapi/SerpApi/issues/11027)); add `serpapi::user_agent()`. **Behavior change:** the library no longer adds `source=serpapi-cpp:<version>`, so a `source` you pass is sent once, as given (1.0 replaced it with its own). No breaking changes.
+ * [2026-10-13] 1.0.0 First stable release: the public API and ABI are stable for all 1.x releases. Throw `serpapi::Error` whenever the response contains an error, independent of the HTTP status; call parameters override client defaults; public header no longer depends on libcurl; bundle a CVE-patched RapidJSON (CVE-2024-38517, CVE-2024-39684); snake_case API (`set_timeout()`, `http_code()`); versioned shared library (`soversion` 1) that exports only `Client` and `Error`; connects over IPv6 when available (was IPv4 only); compile-time check that applications use the same RapidJSON as the library; add `md()` alias; add `search_archive_md()`; C++17 and C++20 tested in CI. **Breaking:** see [Migrating from 0.5 to 1.0](MIGRATION.md).
  * [2026-08-16] 0.5.0 Add markdown() support via the output=md format.
  * [2026-06-26] 0.4.1 Exclude test dependencies from release build.
  * [2026-06-08] 0.4.0 Add unit tests and improve error handling.

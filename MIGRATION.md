@@ -74,12 +74,12 @@ client.search({{"engine", "bing"}, {"q", "coffee"}});  // 1.0: searches Bing
 `output` is set by the library. A value you pass for it is ignored; 0.5 sent
 it as a duplicate instead.
 
-The library no longer adds a `source` parameter. 0.5 always appended
-`source=serpapi-cpp:0.5.0`, so a `source` you passed was sent twice. 1.0
-identifies the library in the `User-Agent` header instead, e.g.
-`serpapi-cpp/1.0.0 gcc/13.3.0 (linux; x86_64)` (see `serpapi::user_agent()`).
-A `source` you pass is sent once, as given, with the per-call value winning
-like any other key.
+Since 1.1, the library no longer adds a `source` parameter. 0.5 always
+appended `source=serpapi-cpp:0.5.0`, so a `source` you passed was sent twice,
+and 1.0 replaced yours with its own. 1.1 identifies the library in the
+`User-Agent` header instead, e.g. `serpapi-cpp/1.1.0 gcc/13.3.0 (linux; x86_64)`
+(see `serpapi::user_agent()`). A `source` you pass is sent once, as given,
+with the per-call value winning like any other key.
 
 ## 3. `<serpapi.hpp>` no longer includes `<curl/curl.h>`
 
@@ -93,7 +93,7 @@ If your code calls libcurl directly and relied on getting its header through
 |-----|-----|
 | `Client::setTimeout(int)` | Renamed to `Client::set_timeout(int)`; the public API uses snake_case throughout. |
 | `serpapi::GetResponse` | Removed. Use `serpapi::Error::http_code()` and `payload()`. |
-| `<serpapi/callback.hpp>` and `serpapi::callback()` | No longer installed or exported. It was the internal libcurl write callback; there is no replacement. The shared library now exports only `serpapi::Client`, `serpapi::Error` and `serpapi::user_agent()`. |
+| `<serpapi/callback.hpp>` and `serpapi::callback()` | No longer installed or exported. It was the internal libcurl write callback; there is no replacement. The shared library now exports only `serpapi::Client` and `serpapi::Error`, plus `serpapi::user_agent()` since 1.1. |
 | Include guard macro `SERPAPI` | Renamed to `SERPAPI_HPP`. This only matters if your code tested `#ifdef SERPAPI`. |
 
 ## 5. RapidJSON is bundled
@@ -115,8 +115,8 @@ distribution, use `-Dsystem_rapidjson=true` to keep the previous behaviour.
  - Request methods are `const`. They can be called on a `const Client &` and concurrently from several threads on one instance. `set_timeout()` is not synchronized and must not run while requests are in flight.
  - `md()` is an alias for `markdown()`.
  - `search_archive_md()` retrieves an archived search as Markdown.
- - `extract()` calls the [Extract API](https://serpapi.com/extract-api) to scrape a page, map a site's URLs or crawl it. It requires a `url` and returns JSON; the page's Markdown is in the `markdown` field.
- - `serpapi::user_agent()` returns the `User-Agent` string the library sends with every request (see section 2).
+ - 1.1 adds `extract()`, which calls the [Extract API](https://serpapi.com/extract-api) to scrape a page, map a site's URLs or crawl it. It requires a `url` and returns JSON; the page's Markdown is in the `markdown` field.
+ - 1.1 adds `serpapi::user_agent()`, which returns the `User-Agent` string the library sends with every request (see section 2).
  - `search_archive()` percent-encodes the search id. Ids taken from `search_metadata.id` are unaffected.
 
 ## Checklist
