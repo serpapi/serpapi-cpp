@@ -283,9 +283,21 @@ rake test
 
 ## Run with Docker
 
+Build and test on Linux in a container, using the same rake tasks as CI:
+
 ```bash
-env SERPAPI_KEY=SERPAPI_KEY docker run --rm -it -e SERPAPI_KEY --workdir /tmp/serpapi -v $PWD:/tmp/serpapi conanio/gcc10 make install_linux reset all
+export SERPAPI_KEY=<secret>
+docker run --rm -it -e SERPAPI_KEY -v "$PWD":/src:ro ubuntu:24.04 bash -c '
+  set -e
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update && apt-get install -y sudo ruby rake
+  cp -r /src /work && cd /work
+  rake install:linux
+  rake setup build test'
 ```
+
+ - `rake install:linux` calls `sudo`, which base images like `ubuntu` don't include, so the command installs it first, along with Ruby and rake.
+ - The source is mounted read-only and copied into the container, so the Linux build doesn't overwrite your local `build/` directory.
 
 ## Development
  - Set an environment SERPAPI_KEY=<secret>
