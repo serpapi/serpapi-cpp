@@ -115,6 +115,8 @@ distribution, use `-Dsystem_rapidjson=true` to keep the previous behaviour.
  - Request methods are `const`. They can be called on a `const Client &` and concurrently from several threads on one instance. `set_timeout()` is not synchronized and must not run while requests are in flight.
  - `md()` is an alias for `markdown()`.
  - `search_archive_md()` retrieves an archived search as Markdown.
+ - `extract()` calls the [Extract API](https://serpapi.com/extract-api) to scrape a page, map a site's URLs or crawl it. It requires a `url` and returns JSON; the page's Markdown is in the `markdown` field.
+ - `serpapi::user_agent()` returns the `User-Agent` string the library sends with every request (see section 2).
  - `search_archive()` percent-encodes the search id. Ids taken from `search_metadata.id` are unaffected.
 
 ## Checklist
