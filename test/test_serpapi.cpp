@@ -6,7 +6,7 @@ using namespace std;
 
 TEST(client, search) {
   const char *env_p = std::getenv("SERPAPI_KEY");
-  if (env_p == nullptr) {
+  if (env_p == nullptr || *env_p == '\0') {
     GTEST_SKIP() << "SERPAPI_KEY not set";
   }
   std::string apiKey(env_p);
@@ -45,7 +45,7 @@ TEST(client, location) {
 // fetch account information
 TEST(client, account) {
   const char *env_p = std::getenv("SERPAPI_KEY");
-  if (env_p == nullptr) {
+  if (env_p == nullptr || *env_p == '\0') {
     GTEST_SKIP() << "SERPAPI_KEY not set";
   }
   std::string apiKey(env_p);
@@ -62,7 +62,7 @@ TEST(client, account) {
 
 TEST(client, search_archive) {
   const char *env_p = std::getenv("SERPAPI_KEY");
-  if (env_p == nullptr) {
+  if (env_p == nullptr || *env_p == '\0') {
     GTEST_SKIP() << "SERPAPI_KEY not set";
   }
   std::string apiKey(env_p);
@@ -99,7 +99,7 @@ TEST(client, search_archive) {
 
 TEST(client, html) {
   const char *env_p = std::getenv("SERPAPI_KEY");
-  if (env_p == nullptr) {
+  if (env_p == nullptr || *env_p == '\0') {
     GTEST_SKIP() << "SERPAPI_KEY not set";
   }
   std::string apiKey(env_p);
@@ -119,7 +119,7 @@ TEST(client, html) {
 
 TEST(client, markdown) {
   const char *env_p = std::getenv("SERPAPI_KEY");
-  if (env_p == nullptr) {
+  if (env_p == nullptr || *env_p == '\0') {
     GTEST_SKIP() << "SERPAPI_KEY not set";
   }
   std::string apiKey(env_p);
