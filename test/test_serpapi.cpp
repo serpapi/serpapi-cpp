@@ -80,6 +80,54 @@ TEST_F(LiveApi, markdown) {
   EXPECT_NE(markdown.find("coffee"), std::string::npos);
 }
 
+// Checks the Extract API metadata and records the search id in the test report.
+static void expectExtractSuccess(const rapidjson::Document &d) {
+  ASSERT_TRUE(d.IsObject());
+  ASSERT_TRUE(d.HasMember("search_metadata"));
+  ASSERT_EQ(d["search_metadata"]["status"], "Success");
+  ASSERT_TRUE(d["search_metadata"]["id"].IsString());
+  ::testing::Test::RecordProperty("search_id", d["search_metadata"]["id"].GetString());
+  ASSERT_TRUE(d.HasMember("search_parameters"));
+  EXPECT_EQ(d["search_parameters"]["engine"], "extract");
+}
+
+// The google() client sets engine=google as a default; extract() must replace it.
+TEST_F(LiveApi, extract_scrape) {
+  rapidjson::Document d = google().extract({{"url", "https://example.com/"}, {"timeout", "30000"}});
+  expectExtractSuccess(d);
+  ASSERT_TRUE(d.HasMember("markdown") || d.HasMember("page_information"));
+  if (d.HasMember("markdown")) {
+    ASSERT_TRUE(d["markdown"].IsString());
+    EXPECT_NE(std::string(d["markdown"].GetString()).find("Example Domain"), std::string::npos);
+  }
+  // The call-level timeout reaches the API as its fetch timeout, in milliseconds.
+  EXPECT_EQ(d["search_parameters"]["timeout"], "30000");
+}
+
+TEST_F(LiveApi, extract_map) {
+  serpapi::Client client({{"api_key", api_key_}});
+  rapidjson::Document d = client.extract({{"url", "https://books.toscrape.com/"}, {"mode", "map"}});
+  expectExtractSuccess(d);
+  ASSERT_TRUE(d.HasMember("urls"));
+  ASSERT_TRUE(d["urls"].IsArray());
+  EXPECT_GT(d["urls"].Size(), 0u);
+}
+
+// Crawl uses one credit per extracted page, so keep max_pages small.
+TEST_F(LiveApi, extract_crawl) {
+  serpapi::Client client({{"api_key", api_key_}});
+  client.set_timeout(120);
+  rapidjson::Document d = client.extract({{"url", "https://books.toscrape.com/"},
+                                          {"mode", "crawl"},
+                                          {"max_pages", "2"},
+                                          {"max_depth", "1"}});
+  expectExtractSuccess(d);
+  ASSERT_TRUE(d.HasMember("pages"));
+  ASSERT_TRUE(d["pages"].IsArray());
+  EXPECT_GE(d["pages"].Size(), 1u);
+  EXPECT_LE(d["pages"].Size(), 2u);
+}
+
 // A search with no results returns HTTP 200 with an error in the body; it must
 // still throw, independent of the HTTP status.
 // The quoted token never appears on example.com, and nfpr=1 stops Google from

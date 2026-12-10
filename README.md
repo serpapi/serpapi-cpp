@@ -6,6 +6,11 @@ Integrate search data into your C++ application. This library is the official wr
 
 SerpApi supports Google, Google Maps, Google Shopping, Baidu, Yandex, Yahoo, eBay, App Stores, and more.
 
+ - Search results as JSON with `search()`, as Markdown with `markdown()` / `md()`, or as raw HTML with `html()`.
+ - Methods for the [Extract API](#extract-api) (any public web page as Markdown), the
+   [Location API](#location-api), the [Search Archive API](#search-archive-api) and the
+   [Account API](#account-api).
+
 ## Installation
 
 C++17, meson and libcurl are required.
@@ -181,7 +186,7 @@ How the error is detected for each output:
 
 | Method | Error detected from |
 |--------|---------------------|
-| `search()`, `search_archive()`, `account()`, `location()` | a top-level `"error"` member in the JSON response |
+| `search()`, `extract()`, `search_archive()`, `account()`, `location()` | a top-level `"error"` member in the JSON response |
 | `markdown()` / `md()`, `search_archive_md()` | an `## Error` section in the Markdown response |
 | `html()` | the HTTP status only. A no-results search returns Google's own page with HTTP 200, which carries no SerpApi error, so it is returned rather than thrown. Use `search()` or `markdown()` to detect it. |
 
@@ -233,6 +238,87 @@ rapidjson::Document archived_results = client.search_archive(search_id);
 // or as Markdown
 std::string archived_markdown = client.search_archive_md(search_id);
 ```
+
+### Extract API
+
+Get the main content of any public web page as Markdown, along with page
+information, meta tags, structured data (Open Graph, Twitter Card, Dublin
+Core, JSON-LD, microdata), inline links, images, videos, audios and feeds.
+
+```cpp
+serpapi::Client client({{"api_key", "secret_api_key"}});
+
+rapidjson::Document page = client.extract({{"url", "https://example.com/"}});
+
+// the page's main content; sections can be absent, so check before reading
+if (page.HasMember("markdown") && page["markdown"].IsString()) {
+  std::cout << page["markdown"].GetString() << std::endl;
+}
+```
+
+`url` is required: `extract()` throws `serpapi::Error` before sending any
+request when it is missing or empty. A page that cannot be extracted (e.g. a
+non-HTML or robots.txt-disallowed URL) is answered with HTTP 200 and an
+`error`, so `extract()` throws; `payload()` holds the full response, including
+`search_metadata.id`. The engine is always `extract`, even if
+the client defaults or the call set another one. Every other parameter is sent
+as is; see the [Extract API documentation](https://serpapi.com/extract-api)
+for the full list (`include_tags`, `exclude_tags`, `device`, `no_cache`, ...).
+Markdown is included by default (`include_markdown`).
+
+The `mode` parameter selects what to extract:
+
+ - `scrape` (default) extracts one page.
+ - `map` lists the website's URLs from page links and sitemaps, in a `urls`
+   array. Set `include_sitemap` to `false` to list only the URLs linked from
+   the page, and `include_subdomains` to `true` to include other subdomains
+   (also in `crawl` mode).
+ - `crawl` follows links on the same website up to `max_pages` and
+   `max_depth`, and returns the extracted pages in a `pages` array, each with
+   its `url`.
+
+```cpp
+// list the URLs of a website
+rapidjson::Document map = client.extract({{"url", "https://books.toscrape.com/"}, {"mode", "map"}});
+for (const auto &entry : map["urls"].GetArray()) { /* entry["url"], entry["title"] */ }
+
+// crawl a website and extract every visited page
+rapidjson::Document crawl = client.extract({{"url", "https://books.toscrape.com/"},
+                                            {"mode", "crawl"},
+                                            {"max_pages", "3"},
+                                            {"max_depth", "1"}});
+for (const auto &page : crawl["pages"].GetArray()) { /* page["url"], page["markdown"] */ }
+```
+
+**Credits.** A scrape or a map uses one search credit. A crawl uses one search
+credit per successfully extracted page, including the starting page.
+`max_pages` defaults to 10 (maximum 100), so a crawl without it can use up to
+10 credits. `search_metadata.credits_consumed` shows the cost. Cached results
+(same parameters within an hour) are free.
+
+**Timeouts.** Two timeouts apply. A `timeout` parameter is sent to the API as
+its fetch timeout, in **milliseconds** (1000 to 120000, default 30000). The
+client timeout, `set_timeout()`, is the HTTP timeout of the whole request in
+**seconds** (default 60). A crawl extracts several pages within one request
+and can take much longer than a single page, so raise the client timeout for
+crawls and slow pages:
+
+```cpp
+client.set_timeout(180);  // seconds, the whole HTTP request
+rapidjson::Document page = client.extract({{"url", "https://example.com/"}, {"timeout", "60000"}});  // milliseconds, the API fetch
+```
+
+`extract()` always returns JSON, with the Markdown in the `markdown` member.
+`client.md({{"engine", "extract"}, {"url", "https://example.com/"}})` also
+returns the page's Markdown alone, but `md()` throws if the page itself has an
+`## Error` section, so prefer `extract()` for arbitrary pages.
+
+> **Note:** URLs of pages covered by a dedicated SerpApi engine (such as
+> Google, Bing, eBay or Walmart search pages) are redirected to that engine
+> and return its results.
+
+[Extract API documentation](https://serpapi.com/extract-api) ·
+[extract_example](example/extract_example.cpp)
 
 ### Account API
 ```cpp
@@ -319,7 +405,7 @@ rake example[bing_example]    # run one example
 ```
 
 Every search uses one search credit; location, account and search archive
-lookups are free. Running all examples uses about 17 searches, so the full
+lookups are free. Running all examples uses about 21 searches, so the full
 `rake` check runs only `google_example`.
 
 ### API endpoints
@@ -333,6 +419,7 @@ lookups are free. Running all examples uses about 17 searches, so the full
 | [location_example](example/location_example.cpp) | `location()`: no `api_key` needed | 0 |
 | [search_archive_example](example/search_archive_example.cpp) | `search_archive()`: pass a search id as argument to skip the search | 0–1 |
 | [account_example](example/account_example.cpp) | `account()`: plan and usage | 0 |
+| [extract_example](example/extract_example.cpp) | `extract()`: a page as Markdown, a website's URLs (`map`) and a 2-page `crawl` | up to 4 |
 
 ### Search engines
 
@@ -363,7 +450,7 @@ C++ versions and platforms validated by GitHub Actions:
 To build with another standard locally: `CPP_STD=c++20 rake coverage`.
 
 ## Changelog
- * [2026-10-13] 1.0.0 First stable release: the public API and ABI are stable for all 1.x releases. Throw `serpapi::Error` whenever the response contains an error, independent of the HTTP status; call parameters override client defaults; identify the library in the `User-Agent` header (`serpapi-cpp/<version> <compiler>/<version> (<os>; <arch>)`) instead of a `source` parameter, so a `source` you pass is sent once as given (0.5 sent it alongside its own) ([SerpApi#11027](https://github.com/serpapi/SerpApi/issues/11027)); add `serpapi::user_agent()`; public header no longer depends on libcurl; bundle a CVE-patched RapidJSON (CVE-2024-38517, CVE-2024-39684); snake_case API (`set_timeout()`, `http_code()`); versioned shared library (`soversion` 1) that exports only `Client`, `Error` and `user_agent()`; connects over IPv6 when available (was IPv4 only); compile-time check that applications use the same RapidJSON as the library; add `md()` alias; add `search_archive_md()`; C++17 and C++20 tested in CI. **Breaking:** see [Migrating from 0.5 to 1.0](MIGRATION.md).
+ * [2026-10-13] 1.0.0 First stable release: the public API and ABI are stable for all 1.x releases. Throw `serpapi::Error` whenever the response contains an error, independent of the HTTP status; call parameters override client defaults; identify the library in the `User-Agent` header (`serpapi-cpp/<version> <compiler>/<version> (<os>; <arch>)`) instead of a `source` parameter, so a `source` you pass is sent once as given (0.5 sent it alongside its own) ([SerpApi#11027](https://github.com/serpapi/SerpApi/issues/11027)); add `serpapi::user_agent()`; public header no longer depends on libcurl; bundle a CVE-patched RapidJSON (CVE-2024-38517, CVE-2024-39684); snake_case API (`set_timeout()`, `http_code()`); versioned shared library (`soversion` 1) that exports only `Client`, `Error` and `user_agent()`; connects over IPv6 when available (was IPv4 only); compile-time check that applications use the same RapidJSON as the library; add `md()` alias; add `search_archive_md()`; add `extract()` for the [Extract API](https://serpapi.com/extract-api); C++17 and C++20 tested in CI. **Breaking:** see [Migrating from 0.5 to 1.0](MIGRATION.md).
  * [2026-08-16] 0.5.0 Add markdown() support via the output=md format.
  * [2026-06-26] 0.4.1 Exclude test dependencies from release build.
  * [2026-06-08] 0.4.0 Add unit tests and improve error handling.
@@ -464,6 +551,7 @@ classDiagram
     html() String
     markdown() String
     md() String
+    extract() Document
     location() Document
     search_archive() Document
     search_archive_md() String

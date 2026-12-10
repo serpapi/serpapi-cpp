@@ -9,6 +9,7 @@ examples = [
   'location_example',
   'search_archive_example',
   'account_example',
+  'extract_example',
   # Other search engines
   'baidu_example',
   'bing_example',
