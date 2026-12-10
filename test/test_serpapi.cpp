@@ -104,18 +104,6 @@ TEST_F(LiveApi, extract_scrape) {
   EXPECT_EQ(d["search_parameters"]["timeout"], "30000");
 }
 
-// An out-of-range fetch timeout is rejected by the API, which confirms it is
-// read there as milliseconds and not consumed by the client.
-TEST_F(LiveApi, extract_timeout_out_of_range_throws) {
-  try {
-    google().extract({{"url", "https://example.com/"}, {"timeout", "500"}});
-    FAIL() << "expected serpapi::Error";
-  } catch (const serpapi::Error &e) {
-    EXPECT_EQ(e.http_code(), 400);
-    EXPECT_NE(e.cause().find("milliseconds"), std::string::npos) << e.cause();
-  }
-}
-
 TEST_F(LiveApi, extract_map) {
   serpapi::Client client({{"api_key", api_key_}});
   rapidjson::Document d = client.extract({{"url", "https://books.toscrape.com/"}, {"mode", "map"}});

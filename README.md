@@ -249,12 +249,18 @@ Core, JSON-LD, microdata), inline links, images, videos, audios and feeds.
 serpapi::Client client({{"api_key", "secret_api_key"}});
 
 rapidjson::Document page = client.extract({{"url", "https://example.com/"}});
-std::string markdown = page["markdown"].GetString();      // the page's main content
-std::string title = page["page_information"]["title"].GetString();
+
+// the page's main content; sections can be absent, so check before reading
+if (page.HasMember("markdown") && page["markdown"].IsString()) {
+  std::cout << page["markdown"].GetString() << std::endl;
+}
 ```
 
 `url` is required: `extract()` throws `serpapi::Error` before sending any
-request when it is missing or empty. The engine is always `extract`, even if
+request when it is missing or empty. A page that cannot be extracted (e.g. a
+non-HTML or robots.txt-disallowed URL) is answered with HTTP 200 and an
+`error`, so `extract()` throws; `payload()` holds the full response, including
+`search_metadata.id`. The engine is always `extract`, even if
 the client defaults or the call set another one. Every other parameter is sent
 as is; see the [Extract API documentation](https://serpapi.com/extract-api)
 for the full list (`include_tags`, `exclude_tags`, `device`, `no_cache`, ...).
@@ -444,8 +450,7 @@ C++ versions and platforms validated by GitHub Actions:
 To build with another standard locally: `CPP_STD=c++20 rake coverage`.
 
 ## Changelog
- * [Unreleased] Add `extract()` for the [Extract API](https://serpapi.com/extract-api): scrape, map and crawl any public web page, with its Markdown in the `markdown` member; `url` is required and the engine is always `extract`.
- * [2026-10-13] 1.0.0 First stable release: the public API and ABI are stable for all 1.x releases. Throw `serpapi::Error` whenever the response contains an error, independent of the HTTP status; call parameters override client defaults; identify the library in the `User-Agent` header (`serpapi-cpp/<version> <compiler>/<version> (<os>; <arch>)`) instead of a `source` parameter, so a `source` you pass is sent once as given (0.5 sent it alongside its own) ([SerpApi#11027](https://github.com/serpapi/SerpApi/issues/11027)); add `serpapi::user_agent()`; public header no longer depends on libcurl; bundle a CVE-patched RapidJSON (CVE-2024-38517, CVE-2024-39684); snake_case API (`set_timeout()`, `http_code()`); versioned shared library (`soversion` 1) that exports only `Client`, `Error` and `user_agent()`; connects over IPv6 when available (was IPv4 only); compile-time check that applications use the same RapidJSON as the library; add `md()` alias; add `search_archive_md()`; C++17 and C++20 tested in CI. **Breaking:** see [Migrating from 0.5 to 1.0](MIGRATION.md).
+ * [2026-10-13] 1.0.0 First stable release: the public API and ABI are stable for all 1.x releases. Throw `serpapi::Error` whenever the response contains an error, independent of the HTTP status; call parameters override client defaults; identify the library in the `User-Agent` header (`serpapi-cpp/<version> <compiler>/<version> (<os>; <arch>)`) instead of a `source` parameter, so a `source` you pass is sent once as given (0.5 sent it alongside its own) ([SerpApi#11027](https://github.com/serpapi/SerpApi/issues/11027)); add `serpapi::user_agent()`; public header no longer depends on libcurl; bundle a CVE-patched RapidJSON (CVE-2024-38517, CVE-2024-39684); snake_case API (`set_timeout()`, `http_code()`); versioned shared library (`soversion` 1) that exports only `Client`, `Error` and `user_agent()`; connects over IPv6 when available (was IPv4 only); compile-time check that applications use the same RapidJSON as the library; add `md()` alias; add `search_archive_md()`; add `extract()` for the [Extract API](https://serpapi.com/extract-api); C++17 and C++20 tested in CI. **Breaking:** see [Migrating from 0.5 to 1.0](MIGRATION.md).
  * [2026-08-16] 0.5.0 Add markdown() support via the output=md format.
  * [2026-06-26] 0.4.1 Exclude test dependencies from release build.
  * [2026-06-08] 0.4.0 Add unit tests and improve error handling.

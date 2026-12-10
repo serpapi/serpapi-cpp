@@ -171,12 +171,16 @@ public:
    * with set_timeout() (default 60); raise it for slow pages and crawls.
    *
    * See https://serpapi.com/extract-api
-   * @param parameter Extract API parameters merged with the client defaults; url is required.
+   * @param parameter Extract API parameters merged with the client defaults; url is
+   * required in either.
    * The output parameter is ignored: it is always set to json.
    * @return Parsed JSON response.
    * @throws Error when url is missing or empty (before any request is made), on
    *         transport failure, unparsable JSON, or when the response contains
-   *         an "error" member (any HTTP status).
+   *         an "error" member (any HTTP status). A page that cannot be
+   *         extracted (e.g. a non-HTML or robots.txt-disallowed URL) is
+   *         answered with HTTP 200 and an "error", so it throws; payload()
+   *         holds the full response, including search_metadata.id.
    */
   rapidjson::Document extract(const Parameters &parameter) const;
 

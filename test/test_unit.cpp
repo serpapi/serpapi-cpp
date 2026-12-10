@@ -216,9 +216,9 @@ TEST(extract_parameters, empty_url_throws) {
 }
 
 TEST(extract_parameters, url_from_client_defaults_is_accepted) {
-  serpapi::Parameters p = serpapi::extractParameters({{"url", "https://example.com/"}}, {});
-  EXPECT_EQ(p.at("url"), "https://example.com/");
-  EXPECT_EQ(p.at("engine"), "extract");
+  // The default url is sent by the request's merge, not copied into the call.
+  EXPECT_EQ(serpapi::extractParameters({{"url", "https://example.com/"}}, {}),
+            (serpapi::Parameters{{"engine", "extract"}}));
 }
 
 TEST(extract_parameters, forces_engine_over_call_engine) {
@@ -227,11 +227,12 @@ TEST(extract_parameters, forces_engine_over_call_engine) {
   EXPECT_EQ(p.at("engine"), "extract");
 }
 
+// The call engine wins over the default engine when the request merges them
+// (build_query.call_params_override_defaults); extract_scrape checks it live.
 TEST(extract_parameters, forces_engine_over_client_default_engine) {
   serpapi::Parameters p = serpapi::extractParameters({{"engine", "google"}, {"api_key", "k"}},
                                                      {{"url", "https://example.com/"}});
-  EXPECT_EQ(p.at("engine"), "extract");
-  EXPECT_EQ(p.at("api_key"), "k");
+  EXPECT_EQ(p, (serpapi::Parameters{{"url", "https://example.com/"}, {"engine", "extract"}}));
 }
 
 TEST(extract_parameters, passes_other_parameters_through) {
@@ -255,12 +256,12 @@ TEST(extract_parameters, timeout_is_sent_to_the_api_unchanged) {
   EXPECT_EQ(p.size(), 3u);  // url, timeout, engine
 }
 
-TEST(extract_parameters, call_parameters_override_defaults) {
+TEST(extract_parameters, returns_only_call_parameters) {
   serpapi::Parameters p = serpapi::extractParameters(
-      {{"url", "https://example.com/"}, {"mode", "scrape"}},
+      {{"url", "https://example.com/"}, {"mode", "scrape"}, {"api_key", "k"}},
       {{"url", "https://books.toscrape.com/"}, {"mode", "map"}});
-  EXPECT_EQ(p.at("url"), "https://books.toscrape.com/");
-  EXPECT_EQ(p.at("mode"), "map");
+  EXPECT_EQ(p, (serpapi::Parameters{
+                   {"url", "https://books.toscrape.com/"}, {"mode", "map"}, {"engine", "extract"}}));
 }
 
 // ── Error detection in responses ──────────────────────────────────────────────
