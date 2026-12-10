@@ -1,4 +1,5 @@
 #include "../src/callback.hpp"
+#include "../src/extract.hpp"
 #include "../src/query.hpp"
 #include "../src/response.hpp"
 #include "../src/serpapi.hpp"
@@ -188,6 +189,78 @@ TEST(user_agent, this_build) {
 #elif defined(__linux__) && defined(__x86_64__)
   EXPECT_TRUE(endsWith(ua, " (linux; x86_64)")) << ua;
 #endif
+}
+
+// ── extractParameters ─────────────────────────────────────────────────────────
+
+static void expectUrlRequired(const serpapi::Parameters &defaults, const serpapi::Parameters &parameter) {
+  try {
+    serpapi::extractParameters(defaults, parameter);
+    FAIL() << "expected serpapi::Error";
+  } catch (const serpapi::Error &e) {
+    EXPECT_EQ(e.cause(), "url parameter is required by the extract API");
+    EXPECT_EQ(e.http_code(), 0);
+    EXPECT_TRUE(e.payload().empty());
+  }
+}
+
+TEST(extract_parameters, missing_url_throws) {
+  expectUrlRequired({}, {});
+  expectUrlRequired({{"engine", "extract"}}, {{"mode", "map"}});
+}
+
+TEST(extract_parameters, empty_url_throws) {
+  expectUrlRequired({}, {{"url", ""}});
+  // An empty call url overrides a client-default url, so nothing would be extracted.
+  expectUrlRequired({{"url", "https://example.com/"}}, {{"url", ""}});
+}
+
+TEST(extract_parameters, url_from_client_defaults_is_accepted) {
+  serpapi::Parameters p = serpapi::extractParameters({{"url", "https://example.com/"}}, {});
+  EXPECT_EQ(p.at("url"), "https://example.com/");
+  EXPECT_EQ(p.at("engine"), "extract");
+}
+
+TEST(extract_parameters, forces_engine_over_call_engine) {
+  serpapi::Parameters p =
+      serpapi::extractParameters({}, {{"url", "https://example.com/"}, {"engine", "google"}});
+  EXPECT_EQ(p.at("engine"), "extract");
+}
+
+TEST(extract_parameters, forces_engine_over_client_default_engine) {
+  serpapi::Parameters p = serpapi::extractParameters({{"engine", "google"}, {"api_key", "k"}},
+                                                     {{"url", "https://example.com/"}});
+  EXPECT_EQ(p.at("engine"), "extract");
+  EXPECT_EQ(p.at("api_key"), "k");
+}
+
+TEST(extract_parameters, passes_other_parameters_through) {
+  const serpapi::Parameters call = {{"url", "https://books.toscrape.com/"},
+                                    {"mode", "crawl"},
+                                    {"max_pages", "2"},
+                                    {"max_depth", "1"},
+                                    {"include_tags", "article, main"},
+                                    {"no_cache", "true"}};
+  serpapi::Parameters expected = call;
+  expected["engine"] = "extract";
+  EXPECT_EQ(serpapi::extractParameters({}, call), expected);
+}
+
+TEST(extract_parameters, timeout_is_sent_to_the_api_unchanged) {
+  // The Extract API timeout (milliseconds) is an API parameter; the client HTTP
+  // timeout is set_timeout() and never added to the request parameters.
+  serpapi::Parameters p =
+      serpapi::extractParameters({}, {{"url", "https://example.com/"}, {"timeout", "30000"}});
+  EXPECT_EQ(p.at("timeout"), "30000");
+  EXPECT_EQ(p.size(), 3u);  // url, timeout, engine
+}
+
+TEST(extract_parameters, call_parameters_override_defaults) {
+  serpapi::Parameters p = serpapi::extractParameters(
+      {{"url", "https://example.com/"}, {"mode", "scrape"}},
+      {{"url", "https://books.toscrape.com/"}, {"mode", "map"}});
+  EXPECT_EQ(p.at("url"), "https://books.toscrape.com/");
+  EXPECT_EQ(p.at("mode"), "map");
 }
 
 // ── Error detection in responses ──────────────────────────────────────────────
@@ -463,10 +536,27 @@ TEST_F(TransportFailure, every_method_throws_with_http_code_zero) {
   expectTransportError([&] { client.html({{"q", "coffee"}}); });
   expectTransportError([&] { client.markdown({{"q", "coffee"}}); });
   expectTransportError([&] { client.md({{"q", "coffee"}}); });
+  expectTransportError([&] { client.extract({{"url", "https://example.com/"}}); });
   expectTransportError([&] { client.search_archive("abc"); });
   expectTransportError([&] { client.search_archive_md("abc"); });
   expectTransportError([&] { client.account(); });
   expectTransportError([&] { client.location({{"q", "Austin"}}); });
+}
+
+// Every request would fail with a CURL error here, so getting the url error
+// instead proves extract() throws before making a request.
+TEST_F(TransportFailure, extract_without_url_throws_before_any_request) {
+  const serpapi::Client client({{"api_key", "unused"}, {"url", ""}});
+  for (const serpapi::Parameters &parameter :
+       {serpapi::Parameters{}, serpapi::Parameters{{"url", ""}}, serpapi::Parameters{{"mode", "map"}}}) {
+    try {
+      client.extract(parameter);
+      FAIL() << "expected serpapi::Error";
+    } catch (const serpapi::Error &e) {
+      EXPECT_EQ(e.cause(), "url parameter is required by the extract API");
+      EXPECT_EQ(e.http_code(), 0);
+    }
+  }
 }
 
 // Fake HTTPS proxy on a free local port. It records the head of each CONNECT
@@ -544,6 +634,7 @@ TEST_F(RequestHeaders, every_method_sends_the_user_agent) {
       [&] { client.html({{"q", "coffee"}}); },
       [&] { client.markdown({{"q", "coffee"}}); },
       [&] { client.md({{"q", "coffee"}}); },
+      [&] { client.extract({{"url", "https://example.com/"}}); },
       [&] { client.search_archive("abc"); },
       [&] { client.search_archive_md("abc"); },
       [&] { client.account(); },

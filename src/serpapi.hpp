@@ -152,6 +152,35 @@ public:
   std::string md(const Parameters &parameter = {}) const { return markdown(parameter); }
 
   /**
+   * @brief Extracts a public web page with the Extract API and returns the result as JSON.
+   *
+   * The response carries the page's main content as Markdown in the `markdown`
+   * member, along with page_information, meta tags, structured data and inline
+   * links. The engine is always extract: an engine passed to the call or set as
+   * a client default is replaced. Every other parameter is sent unchanged.
+   *
+   * Modes, set with the `mode` parameter:
+   *  - `scrape` (default): extracts one page.
+   *  - `map`: lists the website's URLs in a `urls` array.
+   *  - `crawl`: follows links up to `max_pages` (default 10, maximum 100) and
+   *    `max_depth`, and returns the extracted pages in a `pages` array. It uses
+   *    one search credit per extracted page, including the starting page.
+   *
+   * A `timeout` parameter is the Extract API fetch timeout in milliseconds
+   * (1000-120000), sent to the API. The client HTTP timeout is set in seconds
+   * with set_timeout() (default 60); raise it for slow pages and crawls.
+   *
+   * See https://serpapi.com/extract-api
+   * @param parameter Extract API parameters merged with the client defaults; url is required.
+   * The output parameter is ignored: it is always set to json.
+   * @return Parsed JSON response.
+   * @throws Error when url is missing or empty (before any request is made), on
+   *         transport failure, unparsable JSON, or when the response contains
+   *         an "error" member (any HTTP status).
+   */
+  rapidjson::Document extract(const Parameters &parameter) const;
+
+  /**
    * @brief Retrieves a previously run search from the search archive.
    * @param search_id Search id, as returned in search_metadata.id from a prior search().
    * @return Parsed JSON response.

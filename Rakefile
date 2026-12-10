@@ -3,7 +3,7 @@
 
 desc('full check: clean build, tests with coverage, lint, google_example, demo')
 task default: [:clean, :coverage, :lint] do
-	# Only google_example: running every example costs ~17 searches.
+	# Only google_example: running every example costs ~21 searches.
 	Rake::Task[:example].invoke('google_example')
 	Rake::Task[:demo].invoke
 	puts "all good ready to release"

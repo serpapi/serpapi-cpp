@@ -3,6 +3,7 @@
  */
 
 #include "callback.hpp"
+#include "extract.hpp"
 #include "query.hpp"
 #include "response.hpp"
 #include "user_agent.hpp"
@@ -166,6 +167,10 @@ std::string Client::markdown(const Parameters &parameter) const {
 
 rapidjson::Document Client::search(const Parameters &parameter) const {
   return json(*impl_, "/search", parameter);
+}
+
+rapidjson::Document Client::extract(const Parameters &parameter) const {
+  return json(*impl_, "/search", extractParameters(impl_->parameter, parameter));
 }
 
 rapidjson::Document Client::search_archive(const std::string &search_id) const {
