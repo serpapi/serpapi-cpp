@@ -12,7 +12,7 @@
 #---------------------------------------------------------------------------
 PROJECT_NAME           = "SerpApi C++"
 PROJECT_BRIEF          = "Official C++ client library for SerpApi"
-PROJECT_NUMBER         = 1.0.0
+PROJECT_NUMBER         = 1.1.0
 OUTPUT_DIRECTORY       = docs
 
 #---------------------------------------------------------------------------
