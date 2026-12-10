@@ -5,6 +5,7 @@
 #include "callback.hpp"
 #include "query.hpp"
 #include "response.hpp"
+#include "user_agent.hpp"
 #include <serpapi.hpp>
 #include <curl/curl.h>
 #include <memory>
@@ -15,13 +16,14 @@
 namespace serpapi {
 
 const static std::string HOST = "https://serpapi.com";
-const static std::string NAME = "serpapi-cpp";
-#ifndef SERPAPI_VERSION
-#error "SERPAPI_VERSION must be defined by the build system"
-#endif
-const static std::string VERSION = SERPAPI_VERSION;
 
 static std::once_flag curl_init_flag;
+
+const std::string &user_agent() {
+  // Computed once: every input is fixed at build time.
+  static const std::string value = buildUserAgent();
+  return value;
+}
 
 namespace {
 
@@ -43,6 +45,7 @@ Response httpGet(const std::string &url, long timeout) {
 
   Response response;
   curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str());
+  curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, user_agent().c_str());
   curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT, timeout);
   curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
   curl_easy_setopt(curl.get(), CURLOPT_SSL_VERIFYHOST, 2L);
@@ -94,7 +97,7 @@ using detail::Settings;
 /// Sends the request and returns the body; throws Error on transport failure or HTTP status >= 400.
 std::string request(const Settings &impl, const std::string &uri, const std::string &output,
                     const Parameters &parameter, long *http_code = nullptr) {
-  const std::string query = buildQuery(impl.parameter, parameter, output, NAME + ":" + VERSION);
+  const std::string query = buildQuery(impl.parameter, parameter, output);
   Response response = httpGet(HOST + uri + "?" + query, static_cast<long>(impl.timeout));
 
   if (response.http_code >= 400) {

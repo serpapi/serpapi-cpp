@@ -23,16 +23,17 @@ std::string percentEncode(const std::string &value);
  * @brief Builds the query string for a request, without the leading '?'.
  *
  * Parameters are merged with call-specific values taking precedence over the
- * client defaults. The reserved "output" and "source" keys are always set by
- * the library and cannot be overridden by the caller.
+ * client defaults, so each key is sent once. The reserved "output" key is
+ * always set by the library and cannot be overridden by the caller. Any other
+ * key, "source" included, is sent as the caller gave it; the library identifies
+ * itself in the User-Agent header instead.
  *
  * @param defaults Client-wide default parameters (e.g. api_key, engine).
  * @param parameter Call-specific parameters; win over defaults on conflict.
  * @param output Desired response format (e.g. "json", "html", "md").
- * @param source Value for the source tag identifying this library.
  */
 std::string buildQuery(const Parameters &defaults, const Parameters &parameter,
-                       const std::string &output, const std::string &source);
+                       const std::string &output);
 
 } // namespace serpapi
 

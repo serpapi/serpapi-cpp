@@ -24,13 +24,12 @@ std::string percentEncode(const std::string &value) {
 }
 
 std::string buildQuery(const Parameters &defaults, const Parameters &parameter,
-                       const std::string &output, const std::string &source) {
+                       const std::string &output) {
   Parameters merged = defaults;
   for (const auto &entry : parameter) {
     merged[entry.first] = entry.second;
   }
   merged["output"] = output;
-  merged["source"] = source;
 
   std::string query;
   for (const auto &entry : merged) {
