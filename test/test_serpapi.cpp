@@ -4,14 +4,14 @@
 #include <cstdlib>
 #include <string>
 
-// Skips the test when SERPAPI_KEY is unset or empty; otherwise provides a
-// Google client with that key.
+// Skips the test when SERPAPI_API_KEY is unset or empty; otherwise provides
+// a Google client with that key.
 class LiveApi : public ::testing::Test {
 protected:
   void SetUp() override {
-    const char *key = std::getenv("SERPAPI_KEY");
+    const char *key = std::getenv("SERPAPI_API_KEY");
     if (key == nullptr || *key == '\0') {
-      GTEST_SKIP() << "SERPAPI_KEY not set";
+      GTEST_SKIP() << "SERPAPI_API_KEY not set";
     }
     api_key_ = key;
   }

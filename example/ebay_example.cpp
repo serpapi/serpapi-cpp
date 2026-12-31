@@ -34,9 +34,9 @@ static int print_results(const rapidjson::Document &results) {
 }
 
 int main() {
-  const char *key = std::getenv("SERPAPI_KEY");
+  const char *key = std::getenv("SERPAPI_API_KEY");
   if (key == nullptr || *key == '\0') {
-    std::cout << "SERPAPI_KEY not set, skipping example" << std::endl;
+    std::cout << "SERPAPI_API_KEY not set, skipping example" << std::endl;
     return 0;
   }
 

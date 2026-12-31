@@ -115,8 +115,17 @@ task :demo do
 	sh('./build/demo/demo')
 end
 
+# private: without the key, the live-API tests would be skipped silently.
+task :check do
+	if ENV['SERPAPI_API_KEY'].to_s.empty?
+		puts 'check: SERPAPI_API_KEY must be defined'
+		exit 1
+	end
+	puts 'check: found $SERPAPI_API_KEY'
+end
+
 desc('release current library')
-task release: [:default] do
+task release: [:check, :default] do
   require 'shellwords'
 
   # Extract version from meson.build

@@ -45,7 +45,7 @@ jobs:
       run: rake coverage
       env:
         CPP_STD: ${{ matrix.cpp_std }}
-        SERPAPI_KEY: ${{ matrix.primary && secrets.SERPAPI_KEY || '' }}
+        SERPAPI_API_KEY: ${{ matrix.primary && secrets.SERPAPI_API_KEY || '' }}
     - name: Lint
       if: matrix.primary
       run: rake lint
