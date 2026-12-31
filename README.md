@@ -77,9 +77,9 @@ serpapi_dep = dependency('serpapi', fallback : ['serpapi', 'libserpapi_dep'])
 #include <serpapi.hpp>
 
 int main() {
-  const char *api_key = std::getenv("SERPAPI_KEY");
+  const char *api_key = std::getenv("SERPAPI_API_KEY");
   if (api_key == nullptr) {
-    std::cerr << "Set SERPAPI_KEY to your SerpApi API key" << std::endl;
+    std::cerr << "Set SERPAPI_API_KEY to your SerpApi API key" << std::endl;
     return 1;
   }
 
@@ -395,10 +395,10 @@ combine `async` with `no_cache`, and do not use `async` on accounts with
 ## Examples
 
 Complete, runnable programs live in [example/](example/). Each reads the API
-key from `SERPAPI_KEY` and skips if it is not set.
+key from `SERPAPI_API_KEY` and skips if it is not set.
 
 ```bash
-export SERPAPI_KEY="your_secret_key"
+export SERPAPI_API_KEY="your_secret_key"
 rake setup build
 rake example                  # run all examples
 rake example[bing_example]    # run one example
@@ -479,7 +479,7 @@ Coverage is collected with gcov and reported with [gcovr](https://gcovr.com).
 CI runs `rake coverage` on every push and pull request.
 
 ```bash
-export SERPAPI_KEY="your_secret_key"   # optional; without it, live-API tests are skipped and coverage drops to ~94%
+export SERPAPI_API_KEY="your_secret_key"  # optional; without it, live-API tests are skipped and coverage drops to ~94%
 rake coverage
 ```
 
@@ -516,7 +516,7 @@ branches: 61.1% (184 out of 301)
 
 ### Latest coverage report
 
-Generated on 2026-10-05 with `rake coverage` (Apple clang 21, gcovr 8.4, C++17, `SERPAPI_KEY` set):
+Generated on 2026-10-05 with `rake coverage` (Apple clang 21, gcovr 8.4, C++17, live API key set):
 
 | File              | Lines | Exec | Cover |
 |-------------------|------:|-----:|------:|
@@ -573,14 +573,14 @@ pull request to `main`, in three jobs: Ubuntu with C++17, Ubuntu with C++20,
 and macOS (Apple silicon) with C++17. Each job installs the dependencies
 (`rake install:linux` or `rake install:apple`) and runs `rake coverage`. The
 Ubuntu C++17 job also runs `rake lint` and is the only one given the
-repository secret `SERPAPI_KEY`, so the live-API tests run, and use the API,
-once per CI run.
+organization secret `SERPAPI_API_KEY`, so the live-API tests run, and use the
+API, once per CI run.
 
 Run the same checks locally:
 
 ```bash
-export SERPAPI_KEY="your_secret_key"   # optional; live-API tests are skipped without it
-rake setup                              # configure build/ with tests enabled (once)
+export SERPAPI_API_KEY="your_secret_key"  # optional; live-API tests are skipped without it
+rake setup                                # configure build/ with tests enabled (once)
 rake test
 rake lint
 ```
@@ -594,7 +594,7 @@ read-only and copied, so the container does not touch your local `build/`
 directory.
 
 ```bash
-docker run --rm -it -e SERPAPI_KEY -v "$PWD":/src:ro ubuntu:26.04 bash -c '
+docker run --rm -it -e SERPAPI_API_KEY -v "$PWD":/src:ro ubuntu:26.04 bash -c '
   export DEBIAN_FRONTEND=noninteractive &&
   apt-get update && apt-get install -y sudo ruby rake &&
   cp -r /src /work && cd /work &&
@@ -602,7 +602,7 @@ docker run --rm -it -e SERPAPI_KEY -v "$PWD":/src:ro ubuntu:26.04 bash -c '
 ```
 
 ## Development
- - Set an environment SERPAPI_KEY=<secret>
+ - Set an environment SERPAPI_API_KEY=<secret>
  - Install dependencies:
     - `rake install:apple`
     - `rake install:linux`
@@ -611,6 +611,7 @@ docker run --rm -it -e SERPAPI_KEY -v "$PWD":/src:ro ubuntu:26.04 bash -c '
  - Run examples: `rake example` (all) or `rake example[bing_example]` (one); see [Examples](#examples)
  - Generate API documentation into `docs/` (requires Doxygen): `rake doc`
  - Full check before a release (clean build, tests with coverage, lint, `google_example`, demo): `rake`
+ - Release (maintainers): `rake release` runs `rake check` first, which stops unless `SERPAPI_API_KEY` is set, so the live-API tests cannot be skipped
 
 ## References
 - https://formulae.brew.sh/formula/googletest

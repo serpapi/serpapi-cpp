@@ -32,9 +32,9 @@ static void print_field(const rapidjson::Value &account, const char *name) {
 }
 
 int main() {
-  const char *env_p = std::getenv("SERPAPI_KEY");
+  const char *env_p = std::getenv("SERPAPI_API_KEY");
   if (env_p == nullptr || *env_p == '\0') {
-    std::cout << "SERPAPI_KEY not set, skipping example" << std::endl;
+    std::cout << "SERPAPI_API_KEY not set, skipping example" << std::endl;
     return 0;
   }
 
