@@ -177,7 +177,9 @@ namespace :install do
 	# RapidJSON is not listed: the build uses the pinned copy in subprojects/.
 	desc('install dependency on debian AARCH64 and x86 [tested]')
 	task :linux do
-		sh('sudo apt update -y && sudo apt install -f -y build-essential meson pkg-config curl cmake ninja-build libcurl4-openssl-dev googletest cppcheck gcovr lcov')
+		# sudo drops DEBIAN_FRONTEND, so pass it explicitly: in a fresh container,
+		# tzdata otherwise stops the install to ask for a time zone.
+		sh('sudo apt update -y && sudo DEBIAN_FRONTEND=noninteractive apt install -f -y build-essential meson pkg-config curl cmake ninja-build libcurl4-openssl-dev googletest cppcheck gcovr lcov')
 	end
 
 	desc('install dependency on Apple M1 aarch64 [tested]')
