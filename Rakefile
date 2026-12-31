@@ -6,8 +6,17 @@ task default: [:clean, :coverage, :lint] do
 	# Only google_example: running every example costs ~21 searches.
 	Rake::Task[:example].invoke('google_example')
 	Rake::Task[:demo].invoke
-	puts "all good ready to release"
-	puts " next step: rake release"
+	if api_key?
+		puts "all good ready to release"
+		puts " next step: rake release"
+	else
+		puts "skipped the live-API tests, google_example and demo: set SERPAPI_API_KEY to run them"
+	end
+end
+
+# True when SERPAPI_API_KEY is set and non-empty, so live-API calls can run.
+def api_key?
+	!ENV['SERPAPI_API_KEY'].to_s.empty?
 end
 
 desc('remove the build directory')
@@ -117,7 +126,7 @@ end
 
 # private: without the key, the live-API tests would be skipped silently.
 task :check do
-	if ENV['SERPAPI_API_KEY'].to_s.empty?
+	unless api_key?
 		puts 'check: SERPAPI_API_KEY must be defined'
 		exit 1
 	end
