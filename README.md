@@ -21,7 +21,7 @@ brew install meson pkg-config curl
 export PKG_CONFIG_PATH="$(brew --prefix curl)/lib/pkgconfig:$PKG_CONFIG_PATH"
 
 # Debian/Ubuntu Linux
-sudo apt update && sudo apt install -y meson pkg-config libcurl4-openssl-dev
+sudo apt update && sudo apt install -y build-essential meson pkg-config libcurl4-openssl-dev
 ```
 
 RapidJSON does not need to be installed. The build downloads a pinned,
@@ -587,12 +587,14 @@ rake lint
 
 ## Run with Docker
 
-Runs the full check (`rake`) in Ubuntu 24.04, the same image as CI. The
-sources are mounted read-only and copied, so the container does not touch
-your local `build/` directory.
+Runs the full check (`rake`) in Ubuntu 26.04, which CI's `ubuntu-latest`
+runner currently uses. `rake install:linux` calls `sudo`, which the image
+does not include, so the command installs it first. The sources are mounted
+read-only and copied, so the container does not touch your local `build/`
+directory.
 
 ```bash
-docker run --rm -it -e SERPAPI_KEY -v "$PWD":/src:ro ubuntu:24.04 bash -c '
+docker run --rm -it -e SERPAPI_KEY -v "$PWD":/src:ro ubuntu:26.04 bash -c '
   export DEBIAN_FRONTEND=noninteractive &&
   apt-get update && apt-get install -y sudo ruby rake &&
   cp -r /src /work && cd /work &&
