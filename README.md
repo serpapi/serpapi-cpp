@@ -223,6 +223,7 @@ Upgrading from 0.5? See [Migrating from 0.5 to 1.0](MIGRATION.md).
 ### Location API
 
 ```cpp
+#include <iostream>
 #include <serpapi.hpp>
 #include <rapidjson/prettywriter.h>
 #include <rapidjson/stringbuffer.h>
