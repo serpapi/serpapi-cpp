@@ -2,14 +2,7 @@
 
 [![SerpApi C++](https://github.com/serpapi/serpapi-cpp/actions/workflows/ci.yml/badge.svg)](https://github.com/serpapi/serpapi-cpp/actions/workflows/ci.yml)
 
-Integrate search data into your C++ application. This library is the official wrapper for [SerpApi](https://serpapi.com).
-
-SerpApi supports Google, Google Maps, Google Shopping, Baidu, Yandex, Yahoo, eBay, App Stores, and more.
-
- - Search results as JSON with `search()`, as Markdown with `markdown()` / `md()`, or as raw HTML with `html()`.
- - Methods for the [Extract API](#extract-api) (any public web page as Markdown), the
-   [Location API](#location-api), the [Search Archive API](#search-archive-api) and the
-   [Account API](#account-api).
+Integrate search results and web page content into your AI workflow, RAG, fine-tuning, or C++ application using this official [SerpApi C++ SDK](https://serpapi.com/integrations/cpp). Search Google, Google Maps, Google Shopping, Baidu, Yandex, Yahoo, eBay, App Stores, and more with [200+ Search APIs](https://serpapi.com/search-engine-apis), and get the content of any public web page with the [Extract API](https://serpapi.com/extract-api).
 
 ## Installation
 
@@ -71,6 +64,14 @@ serpapi_dep = dependency('serpapi', fallback : ['serpapi', 'libserpapi_dep'])
 
 ## Quick start
 
+[Create a SerpApi account](https://serpapi.com/users/sign_up?plan=free) to get your API key, then store it in an environment variable:
+
+```bash
+export SERPAPI_API_KEY="your_api_key"
+```
+
+Run a search for any of our 200+ search engines like Google Search below and access the results as a RapidJSON `Document`:
+
 ```cpp
 #include <cstdlib>
 #include <iostream>
@@ -102,10 +103,31 @@ int main() {
 ```
 
 This example runs a Google search for "coffee" near Austin, TX and prints the
-title of each organic result. Results come back as a RapidJSON `Document`, and
-any error throws `serpapi::Error` (see [Error handling](#error-handling)). See
-the [playground](https://serpapi.com/playground) to generate your own code, or
-the [examples](#examples).
+title of each organic result. Any error throws `serpapi::Error` (see
+[Error handling](#error-handling)).
+
+Get the page of any result page or any public page as a Markdown with the Extract API, using the same client:
+
+```cpp
+// in the try block above, after the loop
+if (results.HasMember("organic_results") && !results["organic_results"].Empty()) {
+  const char *link = results["organic_results"][0]["link"].GetString();
+  rapidjson::Document page = client.extract({{"url", link}});
+  if (page.HasMember("markdown")) std::cout << page["markdown"].GetString() << std::endl;
+}
+```
+
+See the [playground](https://serpapi.com/playground) to generate your own code,
+or the [examples](#examples).
+
+## Features
+
+Here's the list of the main features for the SerpApi C++ SDK:
+
+- SDK methods for [search APIs](#search-api), the [Extract API](#extract-api), [Location API](#location-api), [Search Archive API](#search-archive-api), and [Account API](#account-api)
+- [Asynchronous searches](#asynchronous-searches) for submitting non-blocking jobs and retrieving completed results from the Search Archive API
+- [Configurable HTTP timeouts](#client-options)
+- [JSON, token-efficient Markdown, or raw HTML output formats](#search-api)
 
 ## Advanced usage
 ### Search API
