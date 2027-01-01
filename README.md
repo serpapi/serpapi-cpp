@@ -36,7 +36,7 @@ directory first, as `pkg-config --cflags serpapi` does, and include
 `<serpapi.hpp>` before any other RapidJSON header. Without this check, such a
 program would compile and then crash at run time.
 
-### Installation
+### Build and install
 
 Download and extract the latest release:
 
@@ -59,8 +59,6 @@ installed serpapi if pkg-config finds one, and otherwise builds it from
 ```meson
 serpapi_dep = dependency('serpapi', fallback : ['serpapi', 'libserpapi_dep'])
 ```
-
-[SerpApi C++](https://github.com/serpapi/serpapi-cpp)
 
 ## Quick start
 
@@ -217,7 +215,7 @@ Upgrading from 0.5? See [Migrating from 0.5 to 1.0](MIGRATION.md).
 #### Documentation
 
  * [Full documentation on SerpApi.com](https://serpapi.com)
- * [Library Github page](https://github.com/serpapi/serpapi-cpp)
+ * [Library GitHub page](https://github.com/serpapi/serpapi-cpp)
  * [Examples](#examples): one program per API endpoint and per search engine
  * [Demo program](demo/main.cpp)
  * [API health status](https://serpapi.com/status)
@@ -225,6 +223,10 @@ Upgrading from 0.5? See [Migrating from 0.5 to 1.0](MIGRATION.md).
 ### Location API
 
 ```cpp
+#include <serpapi.hpp>
+#include <rapidjson/prettywriter.h>
+#include <rapidjson/stringbuffer.h>
+
 std::map<std::string, std::string> default_parameter = {};
 serpapi::Client client(default_parameter);
 std::map<std::string, std::string> parameter;
@@ -417,7 +419,8 @@ combine `async` with `no_cache`, and do not use `async` on accounts with
 ## Examples
 
 Complete, runnable programs live in [example/](example/). Each reads the API
-key from `SERPAPI_API_KEY` and skips if it is not set.
+key from `SERPAPI_API_KEY` and skips if it is not set, except
+`location_example`, which needs no key.
 
 ```bash
 export SERPAPI_API_KEY="your_secret_key"
@@ -445,8 +448,9 @@ lookups are free. Running all examples uses about 21 searches, so the full
 
 ### Search engines
 
-The same engines and parameters as the
-[Ruby client's examples](https://github.com/serpapi/serpapi-ruby/tree/master/spec/serpapi/client/example).
+Ten of the engines in the
+[Ruby client's examples](https://github.com/serpapi/serpapi-ruby/tree/master/spec/serpapi/client/example),
+with the same parameters.
 
 | Example | Engine | Parameters | Results |
 |---------|--------|------------|---------|
@@ -493,12 +497,12 @@ To build with another standard locally: `CPP_STD=c++20 rake coverage`.
 ### Code quality expectations
  - 0 lint offense: `rake lint`
  - 100% tests passing: `rake test`
- - 100% of reachable lines covered: `rake coverage` (lines that need fault injection are listed in [Latest coverage report](#latest-coverage-report))
+ - 100% of reachable lines covered: `rake coverage` (the lines it reports as missed are explained in [Latest coverage report](#latest-coverage-report))
 
 ### Code coverage
 
 Coverage is collected with gcov and reported with [gcovr](https://gcovr.com).
-CI runs `rake coverage` on every push and pull request.
+CI runs `rake coverage` on every push and pull request to `main`.
 
 ```bash
 export SERPAPI_API_KEY="your_secret_key"  # optional; without it, live-API tests are skipped and coverage drops to ~94%
@@ -524,42 +528,51 @@ Directory: .
 File                                       Lines    Exec  Cover   Missing
 ------------------------------------------------------------------------------
 src/callback.cpp                              11       8    72%   15-17
-src/query.cpp                                 29      29   100%
+src/extract.hpp                               10      10   100%
+src/query.cpp                                 28      28   100%
 src/response.cpp                              45      45   100%
-src/serpapi.cpp                               86      83    96%   41,117-118
-src/serpapi.hpp                                1       1   100%
+src/serpapi.cpp                              100      96    96%   27,44,122-123
+src/serpapi.hpp                                2       2   100%
+src/user_agent.cpp                            15      14    93%   62
 ------------------------------------------------------------------------------
-TOTAL                                        172     166    96%
+TOTAL                                        211     203    96%
 ------------------------------------------------------------------------------
-lines: 96.5% (166 out of 172)
-functions: 100.0% (43 out of 43)
-branches: 61.1% (184 out of 301)
+lines: 96.2% (203 out of 211)
+functions: 100.0% (51 out of 51)
+branches: 61.2% (232 out of 379)
 ```
 
 ### Latest coverage report
 
-Generated on 2026-10-05 with `rake coverage` (Apple clang 21, gcovr 8.4, C++17, live API key set):
+Generated on 2026-12-31 with `rake coverage` (Apple clang 21, gcovr 8.4, C++17, live API key set):
 
-| File              | Lines | Exec | Cover |
-|-------------------|------:|-----:|------:|
-| src/callback.cpp  |    11 |    8 |   72% |
-| src/query.cpp     |    29 |   29 |  100% |
-| src/response.cpp  |    45 |   45 |  100% |
-| src/serpapi.cpp   |    86 |   83 |   96% |
-| src/serpapi.hpp   |     1 |    1 |  100% |
-| **TOTAL**         | **172** | **166** | **96%** |
+| File               | Lines | Exec | Cover |
+|--------------------|------:|-----:|------:|
+| src/callback.cpp   |    11 |    8 |   72% |
+| src/extract.hpp    |    10 |   10 |  100% |
+| src/query.cpp      |    28 |   28 |  100% |
+| src/response.cpp   |    45 |   45 |  100% |
+| src/serpapi.cpp    |   100 |   96 |   96% |
+| src/serpapi.hpp    |     2 |    2 |  100% |
+| src/user_agent.cpp |    15 |   14 |   93% |
+| **TOTAL**          | **211** | **203** | **96%** |
 
- - lines: 96.5% (166/172), up from 78.0% in 0.5.0
- - functions: 100.0% (43/43)
- - branches: 61.1% (184/301)
+ - lines: 96.2% (203/211), up from 78.0% in 0.5.0
+ - functions: 100.0% (51/51)
+ - branches: 61.2% (232/379)
 
 The remaining uncovered lines need fault injection to reach:
 
 | Location | Path | Why it is not covered |
 |----------|------|-----------------------|
 | `callback.cpp:15-17` | `std::string::append` throws `bad_alloc` | Requires memory exhaustion. |
-| `serpapi.cpp:41` | `curl_easy_init()` returns null | Requires libcurl to fail allocating a handle. |
-| `serpapi.cpp:118-119` | 2xx response whose body is not valid JSON | SerpApi always returns JSON for `output=json`. |
+| `serpapi.cpp:44` | `curl_easy_init()` returns null | Requires libcurl to fail allocating a handle. |
+| `serpapi.cpp:122-123` | 2xx response whose body is not valid JSON | SerpApi always returns JSON for `output=json`. |
+
+Two more lines are reported as missed although the tests run them: Apple
+clang's gcov data counts the closing brace of `user_agent()`
+(`serpapi.cpp:27`) and the last line of a statement split over two lines
+(`user_agent.cpp:62`) as not executed, while the lines before them are.
 
 ## Design: UML diagram
 ### Class diagram
